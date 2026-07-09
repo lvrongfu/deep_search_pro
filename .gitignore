@@ -20,7 +20,6 @@ build/
 
 # Prompt YAML files
 prompt/prompts.yml
-prompt/prompts_1.yml
 
 # IDE
 .vscode/
