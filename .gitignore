@@ -1,0 +1,36 @@
+# Python virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment variables
+.env
+
+# Node modules (UI)
+ui/node_modules/
+
+# Build output
+dist/
+build/
+*.egg-info/
+
+# Prompt YAML files
+prompt/prompts.yml
+prompt/prompts_1.yml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
