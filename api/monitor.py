@@ -112,6 +112,15 @@ class ToolMonitor:
     def report_task_result(self, result: str):
         """报告任务最终结果"""
         self._emit("task_result", "任务执行完成", {"result": result})
+        # [持久化] 保存 AI 回复到 conversation_store
+        try:
+            from memory.conversation_store import save_message
+            import time
+            thread_id = get_thread_context()
+            if thread_id:
+                save_message(thread_id, 'ai', result, timestamp=time.time())
+        except Exception:
+            pass  # 持久化失败不中断主流程
 
     def report_session_dir(self, path: str):
         """报告任务工作目录"""

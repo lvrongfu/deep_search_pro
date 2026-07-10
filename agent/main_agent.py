@@ -1,7 +1,6 @@
 from agent.subagents.knowledge_base_agent import knowledge_base_agent
 from agent.subagents.database_query_agent import database_query_agent
 from agent.subagents.network_search_agent import network_search_agent
-from langgraph.checkpoint.memory import InMemorySaver
 
 # main_agent tool导入
 from tools.markdown_tools import generate_markdown
@@ -19,19 +18,52 @@ from pathlib import Path
 
 from api.context import set_session_context, reset_session_context, set_thread_context
 
-from langchain_core.messages import AIMessage
-
-main_agent = create_deep_agent(
-   model = model,
-   system_prompt=main_agent_content['system_prompt'],
-   tools= [generate_markdown,convert_md_to_pdf,read_file_content],
-   checkpointer=InMemorySaver(),
-   subagents=[
-       database_query_agent,
-       network_search_agent,
-       knowledge_base_agent
-   ]
+from memory.conversation_store import (
+    create_conversation, save_message, update_conversation_session_dir,
+    get_conversation, touch_conversation
 )
+
+import time
+
+# =====================================================================
+# AsyncSqliteSaver: 持久化 LangGraph checkpoint（异步版本）
+# 需要在 FastAPI 启动时调用 init_main_agent() 完成初始化
+# =====================================================================
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+# 项目根路径
+project_root_path = Path(__file__).parents[1].resolve()  # 绝对 解析路径标识以及软连接
+
+# 创建 memory 目录并建立 SQLite 连接用于 checkpoint 持久化
+memory_dir = project_root_path / "memory"
+memory_dir.mkdir(parents=True, exist_ok=True)
+checkpoint_db_path = str(memory_dir / "checkpoints.db")
+
+# 模块级变量：由 init_main_agent() 延迟初始化
+main_agent = None
+checkpointer = None
+
+
+async def init_main_agent():
+    """异步初始化 main_agent（在 FastAPI startup 事件中调用）"""
+    global main_agent, checkpointer
+    import aiosqlite
+    conn = await aiosqlite.connect(checkpoint_db_path)
+    await conn.execute("PRAGMA wal_autocheckpoint=100")
+    checkpointer = AsyncSqliteSaver(conn)
+    await checkpointer.setup()
+    main_agent = create_deep_agent(
+        model=model,
+        system_prompt=main_agent_content['system_prompt'],
+        tools=[generate_markdown, convert_md_to_pdf, read_file_content],
+        checkpointer=checkpointer,
+        subagents=[
+            database_query_agent,
+            network_search_agent,
+            knowledge_base_agent
+        ]
+    )
+    print(f"[MainAgent] 异步初始化完成，checkpoint DB: {checkpoint_db_path}")
 
 # 执行
 """
@@ -46,8 +78,7 @@ main_agent = create_deep_agent(
 
 
 
-project_root_path = Path(__file__).parents[1].resolve() # 绝对 解析路径标识以及软连接
-# project_root_path = Path(__file__).parents[1].absolute() # 绝对
+# project_root_path 已在上方定义 (SqliteSaver 初始化处)
 # main_agent.invoke()
 # main_agent.stream()
 # main_agent.astream() [选他]
@@ -94,6 +125,15 @@ async def run_deep_agent(task_query,session_id):
     session_id_token = set_thread_context(session_id)  #获取当前会话的session_id对应socket
 
     monitor.report_session_dir(session_dir_str)  # 当前会话对应的文件夹地址推送给起前端！
+
+    # [持久化] 保存用户消息到 conversation_store，如果是新会话则自动创建
+    conv = get_conversation(session_id)
+    if not conv:
+        title = task_query[:30] + ('...' if len(task_query) > 30 else '')
+        create_conversation(session_id, title)
+    save_message(session_id, 'user', task_query, timestamp=time.time())
+    update_conversation_session_dir(session_id, session_dir_str)
+    touch_conversation(session_id)
 
     # 执行main_agent
     config = {
@@ -167,4 +207,15 @@ async def run_deep_agent(task_query,session_id):
     finally:
         # 释放存储的地址和session_id
         reset_session_context(session_dir_token, session_id_token)
+        # WAL checkpoint: 确保数据从 WAL 合并回主 DB 文件
+        try:
+            from memory.conversation_store import checkpoint_wal
+            checkpoint_wal()
+        except Exception:
+            pass
+        if checkpointer is not None:
+            try:
+                await checkpointer.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except Exception:
+                pass
 

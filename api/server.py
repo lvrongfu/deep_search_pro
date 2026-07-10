@@ -1,5 +1,6 @@
 import uuid
 import asyncio
+import time
 import uvicorn
 from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form
@@ -49,6 +50,14 @@ async def startup_event():
     """
     loop = asyncio.get_running_loop()
     manager.set_loop(loop)
+    # 初始化对话持久化数据库
+    from memory.conversation_store import init_db as init_conversation_db
+    conv_db = project_root / "memory" / "conversations.db"
+    conv_db.parent.mkdir(parents=True, exist_ok=True)
+    init_conversation_db(str(conv_db))
+    # 初始化 main_agent（异步 SqliteSaver 需要在 event loop 中创建）
+    from agent.main_agent import init_main_agent
+    await init_main_agent()
     print(f"[Server] WebSocket Manager bound to loop: {id(loop)}")
 
 
@@ -185,6 +194,68 @@ async def list_files(path: str):
     files.sort(key=lambda x: x.get("mtime", 0), reverse=True)
     print(f"[DEBUG] 找到 {len(files)} 个文件")
     return {"files": files}
+
+
+# =====================================================================
+# Conversation History API (对话历史)
+# =====================================================================
+
+@app.get("/api/conversations")
+async def list_conversations():
+    """
+    列出所有历史对话。
+
+    返回按更新时间倒序排列的对话列表，每个对话包含：
+    - thread_id: 会话唯一标识
+    - title: 对话标题（自动取自首条用户消息前30字）
+    - created_at / updated_at: 时间戳
+    - message_count: 消息总数
+    """
+    from memory.conversation_store import list_conversations
+    conversations = list_conversations()
+    return {"conversations": conversations}
+
+
+@app.get("/api/conversations/{thread_id}")
+async def get_conversation_messages(thread_id: str):
+    """
+    获取指定对话的完整消息历史。
+
+    返回对话元数据 + 所有消息（含 logs/files）。
+    用于前端刷新页面后恢复聊天记录。
+    """
+    from memory.conversation_store import get_conversation, get_messages
+    conv = get_conversation(thread_id)
+    if not conv:
+        return {"error": "对话不存在"}
+    msgs = get_messages(thread_id)
+    return {"conversation": conv, "messages": msgs}
+
+
+@app.delete("/api/conversations/{thread_id}")
+async def delete_conversation_endpoint(thread_id: str):
+    """
+    删除指定对话。
+
+    同时清理：
+    1. conversations 表中的元数据
+    2. messages 表中的所有消息（CASCADE）
+    3. LangGraph checkpoint 状态
+    """
+    from memory.conversation_store import delete_conversation, checkpoint_wal
+    from agent.main_agent import checkpointer
+    delete_conversation(thread_id)
+    # 清理 LangGraph checkpoint 状态
+    if checkpointer:
+        try:
+            await checkpointer.adelete_thread(thread_id)
+            # 立即 checkpoint 清理 WAL 中的已删除数据
+            await checkpointer.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception:
+            pass
+    # 清理 conversations.db 的 WAL 并回收磁盘空间
+    checkpoint_wal()
+    return {"status": "deleted"}
 
 
 # 当浏览器请求 ws://localhost:8000/ws/thread_123 时：

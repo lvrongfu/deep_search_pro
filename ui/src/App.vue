@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick, computed } from 'vue'
+import { ref, onMounted, nextTick, computed, watch } from 'vue'
 import axios from 'axios'
 import { marked } from 'marked'
 
@@ -25,6 +25,28 @@ interface FileItem {
   url: string
 }
 
+interface Conversation {
+  thread_id: string
+  title: string
+  created_at: string
+  updated_at: string
+  message_count: number
+}
+
+// =====================================================================
+// localStorage 持久化：保存/恢复当前 thread_id
+// =====================================================================
+const LS_THREAD_KEY = 'deepsearch_current_thread_id'
+const API_BASE = 'http://localhost:8000'
+
+function saveThreadIdToLocalStorage(threadId: string) {
+  localStorage.setItem(LS_THREAD_KEY, threadId)
+}
+
+function loadThreadIdFromLocalStorage(): string | null {
+  return localStorage.getItem(LS_THREAD_KEY)
+}
+
 // State
 const inputQuery = ref('')
 const messages = ref<Message[]>([])
@@ -34,10 +56,20 @@ const currentSessionPath = ref('')
 const currentSessionUrl = ref('')
 const messagesEndRef = ref<HTMLElement | null>(null)
 const isWelcomeScreen = computed(() => messages.value.length === 0)
-const isSidebarOpen = ref(false)
+const isFileSidebarOpen = ref(false)
 const fileList = ref<any[]>([])
-// 生成一个持久的会话ID，如果页面不刷新，ID不变
-const currentThreadId = ref(crypto.randomUUID())
+
+// 会话列表 & 左侧栏状态
+const conversations = ref<Conversation[]>([])
+const isLoadingConversations = ref(false)
+
+// 尝试从 localStorage 恢复上次的会话 ID，否则生成新的
+const currentThreadId = ref(loadThreadIdFromLocalStorage() || crypto.randomUUID())
+
+// 监听 threadId 变化自动保存到 localStorage
+watch(currentThreadId, (newId) => {
+  saveThreadIdToLocalStorage(newId)
+})
 
 // Helper: Scroll to bottom
 const scrollToBottom = async () => {
@@ -51,14 +83,13 @@ const scrollToBottom = async () => {
 const fetchFiles = async () => {
   if (!currentSessionPath.value) return
   try {
-    const res = await axios.get('http://localhost:8000/api/files', {
+    const res = await axios.get(`${API_BASE}/api/files`, {
       params: { path: currentSessionPath.value }
     })
     if (res.data.files) {
       fileList.value = res.data.files.map((f: any) => ({
         ...f,
-        // 使用新的下载 API，传入绝对路径
-        url: `http://localhost:8000/api/download?path=${encodeURIComponent(f.path)}`
+        url: `${API_BASE}/api/download?path=${encodeURIComponent(f.path)}`
       }))
     }
   } catch (e) {
@@ -68,7 +99,8 @@ const fetchFiles = async () => {
 
 // WebSocket Connection
 const connectWebSocket = () => {
-  const ws = new WebSocket(`ws://localhost:8000/ws/${currentThreadId.value}`)
+  const wsUrl = `ws://localhost:8000/ws/${currentThreadId.value}`
+  const ws = new WebSocket(wsUrl)
 
   ws.onopen = () => {
     console.log('WebSocket Connected')
@@ -103,9 +135,9 @@ const handleSocketMessage = (data: any) => {
     currentSessionPath.value = eventData.path
     const parts = eventData.path.split(/output[\\/]/)
     if (parts.length > 1) {
-      currentSessionUrl.value = `http://localhost:8000/outputs/${parts[1].replace(/\\/g, '/')}`
+      currentSessionUrl.value = `${API_BASE}/outputs/${parts[1].replace(/\\/g, '/')}`
     }
-    isSidebarOpen.value = true
+    isFileSidebarOpen.value = true
     fetchFiles()
   } else if (event === 'tool_start') {
     // 触发文件列表刷新，以确保用户能看到生成的文件
@@ -236,7 +268,7 @@ const sendMessage = async () => {
             formData.append('files', file)
         })
 
-        await axios.post('http://127.0.0.1:8000/api/upload', formData, {
+        await axios.post(`${API_BASE}/api/upload`, formData, {
             headers: {
                 'Content-Type': 'multipart/form-data'
             }
@@ -275,11 +307,13 @@ const sendMessage = async () => {
       payload.thread_id = currentThreadId.value
     }
     console.log('Sending request payload:', payload)
-    const res = await axios.post('http://127.0.0.1:8000/api/task', payload)
-    
+    const res = await axios.post(`${API_BASE}/api/task`, payload)
+
     if (res.data && res.data.thread_id) {
       currentThreadId.value = res.data.thread_id
     }
+    // 刷新对话列表（新对话会出现在侧边栏）
+    loadConversations()
   } catch (error: any) {
     console.error('Request failed:', error)
     let errorMsg = 'Failed to send request.'
@@ -320,26 +354,233 @@ const removeFile = (index: number) => {
   selectedFiles.value.splice(index, 1)
 }
 
+// Helper: 为从后端加载的消息补充文件下载 URL
+function populateFileUrls(messages: Message[], sessionUrl: string) {
+  if (!sessionUrl) return
+  for (const msg of messages) {
+    if (msg.files) {
+      for (const file of msg.files) {
+        if (!file.url) {
+          file.url = `${sessionUrl}/${encodeURIComponent(file.name)}`
+        }
+      }
+    }
+  }
+}
+
 const renderMarkdown = (text: string) => {
   if (!text) return '<span class="typing-indicator">Thinking...</span>'
   return marked(text)
 }
 
-onMounted(() => {
+// =====================================================================
+// 会话管理函数 (Conversation Management)
+// =====================================================================
+
+async function loadConversations() {
+  isLoadingConversations.value = true
+  try {
+    const res = await axios.get(`${API_BASE}/api/conversations`)
+    conversations.value = res.data.conversations || []
+  } catch (e) {
+    console.error('Failed to load conversations', e)
+  } finally {
+    isLoadingConversations.value = false
+  }
+}
+
+async function switchConversation(threadId: string) {
+  if (currentThreadId.value === threadId) return
+
+  // 关闭现有 WebSocket
+  if (socket.value) {
+    socket.value.close()
+  }
+
+  // 切换 thread ID
+  currentThreadId.value = threadId
+
+  // 从后端加载消息历史
+  try {
+    const res = await axios.get(`${API_BASE}/api/conversations/${threadId}`)
+    const msgs = res.data.messages || []
+    messages.value = msgs.map((m: any) => ({
+      role: m.role,
+      content: m.content,
+      logs: m.logs,
+      files: m.files,
+      timestamp: m.timestamp
+    }))
+    // 恢复 session 路径
+    if (res.data.conversation?.session_dir) {
+      currentSessionPath.value = res.data.conversation.session_dir
+      const parts = res.data.conversation.session_dir.split(/output[\\/]/)
+      if (parts.length > 1) {
+        currentSessionUrl.value = `${API_BASE}/outputs/${parts[1].replace(/\\/g, '/')}`
+      }
+      isFileSidebarOpen.value = msgs.length > 0
+      populateFileUrls(messages.value, currentSessionUrl.value)
+    }
+    status.value = 'idle'
+  } catch (e) {
+    console.error('Failed to load conversation messages', e)
+    messages.value = []
+  }
+
+  // 重新连接 WebSocket
+  connectWebSocket()
+
+  // 刷新文件列表
+  if (currentSessionPath.value) {
+    fetchFiles()
+  }
+}
+
+function newConversation() {
+  // 关闭现有 WebSocket
+  if (socket.value) {
+    socket.value.close()
+  }
+
+  // 生成新 session ID
+  const newId = crypto.randomUUID()
+  currentThreadId.value = newId
+
+  // 清空 UI 状态
+  messages.value = []
+  currentSessionPath.value = ''
+  currentSessionUrl.value = ''
+  fileList.value = []
+  isFileSidebarOpen.value = false
+  status.value = 'idle'
+
+  // 重新连接 WebSocket
+  connectWebSocket()
+}
+
+async function deleteConversation(threadId: string) {
+  try {
+    await axios.delete(`${API_BASE}/api/conversations/${threadId}`)
+    conversations.value = conversations.value.filter(c => c.thread_id !== threadId)
+
+    // 如果删除了当前会话，切换到新会话
+    if (currentThreadId.value === threadId) {
+      newConversation()
+    }
+  } catch (e) {
+    console.error('Failed to delete conversation', e)
+  }
+}
+
+function formatDate(isoStr: string): string {
+  const date = new Date(isoStr)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+
+  if (diffDays === 0) return '今天'
+  if (diffDays === 1) return '昨天'
+  if (diffDays < 7) return `${diffDays} 天前`
+  return date.toLocaleDateString('zh-CN')
+}
+
+// =====================================================================
+// 生命周期 hooks
+// =====================================================================
+
+onMounted(async () => {
+  // 1. 加载对话列表
+  await loadConversations()
+
+  // 2. 尝试恢复上次的会话
+  const savedId = currentThreadId.value
+  if (savedId) {
+    try {
+      const res = await axios.get(`${API_BASE}/api/conversations/${savedId}`)
+      if (res.data.messages && res.data.messages.length > 0) {
+        messages.value = res.data.messages.map((m: any) => ({
+          role: m.role,
+          content: m.content,
+          logs: m.logs,
+          files: m.files,
+          timestamp: m.timestamp
+        }))
+        if (res.data.conversation?.session_dir) {
+          currentSessionPath.value = res.data.conversation.session_dir
+          const parts = res.data.conversation.session_dir.split(/output[\\/]/)
+          if (parts && parts.length > 1) {
+            currentSessionUrl.value = `${API_BASE}/outputs/${parts[1].replace(/\\/g, '/')}`
+          }
+          isFileSidebarOpen.value = true
+          populateFileUrls(messages.value, currentSessionUrl.value)
+        }
+      }
+    } catch (e) {
+      // 后端无此会话记录（可能被删除或服务重启），重新开始
+      console.log('No saved conversation found, starting fresh')
+      currentThreadId.value = crypto.randomUUID()
+    }
+  }
+
+  // 3. 连接 WebSocket
   connectWebSocket()
 })
 </script>
 
 <template>
   <div class="app-container">
+    <!-- Left Sidebar: Conversation List -->
+    <aside class="conversation-sidebar">
+      <div class="conv-sidebar-top">
+        <button class="new-conv-btn" @click="newConversation" title="新建对话">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>新建对话</span>
+        </button>
+      </div>
+      <div class="conv-list">
+        <div v-if="conversations.length === 0 && !isLoadingConversations" class="empty-convs">
+          暂无历史对话
+        </div>
+        <div v-if="isLoadingConversations" class="empty-convs">
+          加载中...
+        </div>
+        <div
+          v-for="conv in conversations"
+          :key="conv.thread_id"
+          class="conv-item"
+          :class="{ active: conv.thread_id === currentThreadId }"
+          @click="switchConversation(conv.thread_id)"
+        >
+          <div class="conv-item-main">
+            <div class="conv-title">{{ conv.title }}</div>
+            <div class="conv-meta">
+              <span class="conv-date">{{ formatDate(conv.updated_at) }}</span>
+              <span class="conv-count">{{ conv.message_count }} 条消息</span>
+            </div>
+          </div>
+          <button
+            class="conv-delete-btn"
+            @click.stop="deleteConversation(conv.thread_id)"
+            title="删除对话"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
     <!-- Main Content -->
     <main class="main-content" :class="{ 'centered-layout': isWelcomeScreen }">
       
       <!-- Sidebar Toggle Button -->
-      <button 
-        v-if="currentSessionPath && !isSidebarOpen" 
-        class="sidebar-toggle-btn" 
-        @click="isSidebarOpen = true"
+      <button
+        v-if="currentSessionPath && !isFileSidebarOpen"
+        class="sidebar-toggle-btn"
+        @click="isFileSidebarOpen = true"
         title="Open File Sidebar"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -470,14 +711,14 @@ onMounted(() => {
     </main>
 
     <!-- Right Sidebar (File Explorer) -->
-    <aside v-if="isSidebarOpen" class="file-sidebar">
+    <aside v-if="isFileSidebarOpen" class="file-sidebar">
       <div class="sidebar-header">
         <h3>Session Files</h3>
         <div style="display: flex; gap: 8px; align-items: center;">
             <button class="folder-btn" @click="fetchFiles" title="Refresh Files" style="padding: 4px 8px;">
                 ↻
             </button>
-            <button class="close-btn" @click="isSidebarOpen = false">×</button>
+            <button class="close-btn" @click="isFileSidebarOpen = false">×</button>
         </div>
       </div>
       <div class="file-list">
@@ -521,7 +762,135 @@ body {
   display: flex;
   height: 100vh;
   width: 100vw;
-  /* justify-content: center; Removed to allow sidebar layout */
+}
+
+/* =====================================================================
+   Left Sidebar: Conversation List
+   ===================================================================== */
+.conversation-sidebar {
+  width: 260px;
+  min-width: 260px;
+  background-color: var(--surface-dark);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.conv-sidebar-top {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.new-conv-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: transparent;
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+
+.new-conv-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--text-secondary);
+  color: var(--text-primary);
+}
+
+.conv-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+
+.empty-convs {
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 0.85rem;
+  padding: 2rem 1rem;
+}
+
+.conv-item {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+}
+
+.conv-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.conv-item.active {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.conv-item-main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.conv-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.25rem;
+}
+
+.conv-meta {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.conv-date {
+  flex-shrink: 0;
+}
+
+.conv-count {
+  flex-shrink: 0;
+}
+
+.conv-delete-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.conv-item:hover .conv-delete-btn {
+  opacity: 1;
+}
+
+.conv-delete-btn:hover {
+  color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.1);
 }
 
 /* Main Content */

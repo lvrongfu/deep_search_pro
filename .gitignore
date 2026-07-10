@@ -33,3 +33,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Conversation persistence database
+memory/*.db
+memory/*.sqlite
