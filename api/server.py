@@ -200,7 +200,7 @@ async def list_files(path: str):
 # Conversation History API (对话历史)
 # =====================================================================
 
-@app.get("/api/conversations")
+@app.get("/api/conversations") # 界面左侧的会话列表
 async def list_conversations():
     """
     列出所有历史对话。
