@@ -1,5 +1,3 @@
-from agent.subagents.knowledge_base_agent import knowledge_base_agent
-from agent.subagents.database_query_agent import database_query_agent
 from agent.subagents.network_search_agent import network_search_agent
 
 # main_agent tool导入
@@ -58,9 +56,9 @@ async def init_main_agent():
         tools=[generate_markdown, convert_md_to_pdf, read_file_content],
         checkpointer=checkpointer,
         subagents=[
-            database_query_agent,
+            # database_query_agent,
             network_search_agent,
-            knowledge_base_agent
+            # knowledge_base_agent
         ]
     )
     print(f"[MainAgent] 异步初始化完成，checkpoint DB: {checkpoint_db_path}")
