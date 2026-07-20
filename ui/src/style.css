@@ -1,9 +1,31 @@
+/* =====================================================================
+   Deep Search Pro — Base Styles
+   Design Token System: Indigo-slate laboratory palette
+   Type: Space Grotesk (display) + Inter (body) + JetBrains Mono (code)
+   ===================================================================== */
+
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
+  --bg-deep:        #0B0E14;
+  --surface-base:   #141820;
+  --surface-raised: #1A1F2B;
+  --surface-hover:  #202738;
+  --border-subtle:  #262D3A;
+  --border-active:  #3A4355;
+  --text-primary:   #E8EDF4;
+  --text-secondary: #8D95A5;
+  --text-muted:     #5A6272;
+  --accent-amber:   #D4A35B;
+  --accent-amber-dim: #B08742;
+  --accent-teal:    #7EC8C9;
+  --accent-teal-dim:#5FA3A4;
+  --status-error:   #E0556A;
+  --status-success: #7EC88B;
+
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
   font-weight: 400;
 
-  color-scheme: light dark;
+  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -16,9 +38,27 @@ body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
 }
 
 #app {
   width: 100%;
   height: 100%;
+}
+
+/* Scrollbar — minimal, matches the instrument aesthetic */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-active);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
