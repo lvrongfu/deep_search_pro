@@ -532,16 +532,16 @@ onMounted(async () => {
     <!-- Left Sidebar: Conversation List -->
     <aside class="conversation-sidebar">
       <div class="conv-sidebar-top">
-        <button class="new-conv-btn" @click="newConversation" title="新建对话">
+        <button class="new-conv-btn" @click="newConversation" title="开始新的研究">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span>新建对话</span>
+          <span>开启新对话</span>
         </button>
       </div>
       <div class="conv-list">
         <div v-if="conversations.length === 0 && !isLoadingConversations" class="empty-convs">
-          暂无历史对话
+          暂无对话记录
         </div>
         <div v-if="isLoadingConversations" class="empty-convs">
           加载中...
@@ -581,7 +581,7 @@ onMounted(async () => {
         v-if="currentSessionPath && !isFileSidebarOpen"
         class="sidebar-toggle-btn"
         @click="isFileSidebarOpen = true"
-        title="Open File Sidebar"
+        title="打开文件面板"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M4 6H20M4 12H20M4 18H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -591,8 +591,8 @@ onMounted(async () => {
       <!-- Welcome Screen -->
       <div v-if="isWelcomeScreen" class="welcome-screen">
         <div class="welcome-text">
-          <h1>Hello, User</h1>
-          <h2>How can I help you today?</h2>
+          <h1>Deep Search Pro</h1>
+          <h2>Hi! 有什么我能帮你的吗？</h2>
         </div>
       </div>
 
@@ -610,11 +610,11 @@ onMounted(async () => {
             <div v-else-if="msg.role === 'ai'" class="message-ai">
               <div class="ai-avatar">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="url(#grad1)"/>
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="url(#ds-grad)"/>
                   <defs>
-                    <linearGradient id="grad1" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                      <stop stop-color="#4E75F6"/>
-                      <stop offset="1" stop-color="#E3557A"/>
+                    <linearGradient id="ds-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                      <stop stop-color="#D4A35B"/>
+                      <stop offset="1" stop-color="#7EC8C9"/>
                     </linearGradient>
                   </defs>
                 </svg>
@@ -626,7 +626,7 @@ onMounted(async () => {
                   <details>
                     <summary>
                       <span class="spinner" v-if="status === 'running' && index === messages.length - 1"></span>
-                      View thought process
+                      查看搜索轨迹
                     </summary>
                     <div class="process-steps">
                       <div v-for="(log, idx) in msg.logs" :key="idx" class="step-item">
@@ -651,7 +651,7 @@ onMounted(async () => {
                     <div class="file-icon">📄</div>
                     <div class="file-info">
                       <div class="file-name">{{ file.name }}</div>
-                      <div class="file-type">Document</div>
+                      <div class="file-type">文件</div>
                     </div>
                   </a>
                 </div>
@@ -679,7 +679,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="input-container" :class="{ focused: status === 'running' }">
+        <div class="input-container">
           <input 
             type="file" 
             ref="fileInputRef" 
@@ -695,7 +695,7 @@ onMounted(async () => {
           <textarea 
             v-model="inputQuery" 
             @keydown.enter.exact.prevent="sendMessage"
-            placeholder="Enter a prompt here"
+            placeholder="给 Deep Search Pro 发送消息"
             :disabled="status === 'running'"
           ></textarea>
           <button class="send-btn" @click="sendMessage" :disabled="!inputQuery.trim() && status !== 'running'">
@@ -705,7 +705,7 @@ onMounted(async () => {
           </button>
         </div>
         <div class="footer-text">
-          DeepAgents may display inaccurate info, including about people, so double-check its responses.
+          AI 研究结果可能存在偏差，请自行核实关键信息。
         </div>
       </footer>
     </main>
@@ -713,9 +713,9 @@ onMounted(async () => {
     <!-- Right Sidebar (File Explorer) -->
     <aside v-if="isFileSidebarOpen" class="file-sidebar">
       <div class="sidebar-header">
-        <h3>Session Files</h3>
+        <h3>文件列表</h3>
         <div style="display: flex; gap: 8px; align-items: center;">
-            <button class="folder-btn" @click="fetchFiles" title="Refresh Files" style="padding: 4px 8px;">
+            <button class="folder-btn" @click="fetchFiles" title="刷新文件列表" style="padding: 4px 8px;">
                 ↻
             </button>
             <button class="close-btn" @click="isFileSidebarOpen = false">×</button>
@@ -723,7 +723,7 @@ onMounted(async () => {
       </div>
       <div class="file-list">
         <div v-if="fileList.length === 0" class="empty-files">
-          No files generated yet.
+          暂无文件
         </div>
         <div v-else v-for="file in fileList" :key="file.path" class="file-item">
           <a :href="file.url" target="_blank" class="file-link" :download="file.name">
@@ -737,27 +737,53 @@ onMounted(async () => {
 </template>
 
 <style>
-/* Global Resets & Variables */
+/* =====================================================================
+   Deep Search Pro — Design System
+   Metaphor: Research Instrument (oscilloscope / darkroom safelight)
+   Palette: Deep indigo-slate + warm amber accent + teal precision
+   Type: Space Grotesk (display) + Inter (body) + JetBrains Mono (code)
+   ===================================================================== */
+
 :root {
-  --bg-dark: #131314;
-  --surface-dark: #1E1F20;
-  --surface-light: #2D2E2F;
-  --text-primary: #E3E3E3;
-  --text-secondary: #C4C7C5;
-  --accent-blue: #A8C7FA;
-  --user-msg-bg: #2D2E30; /* Darker gray for user */
-  --border-color: #444746;
+  /* Background layers — depth through darkness */
+  --bg-deep:        #0B0E14;
+  --surface-base:   #141820;
+  --surface-raised: #1A1F2B;
+  --surface-hover:  #202738;
+
+  /* Borders */
+  --border-subtle:  #262D3A;
+  --border-active:  #3A4355;
+
+  /* Text */
+  --text-primary:   #E8EDF4;
+  --text-secondary: #8D95A5;
+  --text-muted:     #5A6272;
+
+  /* Accents — used sparingly */
+  --accent-amber:     #D4A35B;
+  --accent-amber-dim: #B08742;
+  --accent-teal:      #7EC8C9;
+  --accent-teal-dim:  #5FA3A4;
+
+  /* Semantic */
+  --status-error:   #E0556A;
+  --status-success: #7EC88B;
+  --user-msg-bg:    #1D2435;
 }
+
+/* =====================================================================
+   Base & Layout
+   ===================================================================== */
 
 body {
   margin: 0;
-  background-color: var(--bg-dark);
+  background-color: var(--bg-deep);
   color: var(--text-primary);
-  font-family: 'Google Sans', 'Roboto', Helvetica, Arial, sans-serif;
-  overflow: hidden; /* App handles scroll */
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
 }
 
-/* Layout */
 .app-container {
   display: flex;
   height: 100vh;
@@ -765,21 +791,22 @@ body {
 }
 
 /* =====================================================================
-   Left Sidebar: Conversation List
+   Left Sidebar — Research Notebook Index
    ===================================================================== */
+
 .conversation-sidebar {
   width: 260px;
   min-width: 260px;
-  background-color: var(--surface-dark);
-  border-right: 1px solid var(--border-color);
+  background-color: var(--surface-base);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
 }
 
 .conv-sidebar-top {
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--border-color);
+  padding: 1rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .new-conv-btn {
@@ -788,21 +815,26 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.65rem 1rem;
+  padding: 0.6rem 1rem;
   background: transparent;
-  border: 1px dashed var(--border-color);
+  border: 1px solid var(--border-active);
   border-radius: 8px;
-  color: var(--text-secondary);
+  color: var(--accent-amber);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-family: inherit;
-  transition: all 0.2s;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  letter-spacing: 0.01em;
 }
 
 .new-conv-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--text-secondary);
-  color: var(--text-primary);
+  background: rgba(212, 163, 91, 0.08);
+  border-color: var(--accent-amber-dim);
+}
+
+.new-conv-btn:active {
+  transform: scale(0.98);
 }
 
 .conv-list {
@@ -812,30 +844,30 @@ body {
 }
 
 .empty-convs {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   text-align: center;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   padding: 2rem 1rem;
 }
 
 .conv-item {
   display: flex;
   align-items: center;
-  padding: 0.75rem;
+  padding: 0.7rem 0.75rem;
   border-radius: 8px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s ease;
   margin-bottom: 2px;
   border: 1px solid transparent;
 }
 
 .conv-item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-raised);
 }
 
 .conv-item.active {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--surface-raised);
+  border-color: var(--border-active);
 }
 
 .conv-item-main {
@@ -845,35 +877,30 @@ body {
 }
 
 .conv-title {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
 }
 
 .conv-meta {
   display: flex;
   gap: 0.75rem;
   font-size: 0.7rem;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
-.conv-date {
-  flex-shrink: 0;
-}
-
-.conv-count {
-  flex-shrink: 0;
-}
+.conv-date { flex-shrink: 0; }
+.conv-count { flex-shrink: 0; }
 
 .conv-delete-btn {
   flex-shrink: 0;
   background: none;
   border: none;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
@@ -884,23 +911,24 @@ body {
   justify-content: center;
 }
 
-.conv-item:hover .conv-delete-btn {
-  opacity: 1;
-}
+.conv-item:hover .conv-delete-btn { opacity: 1; }
 
 .conv-delete-btn:hover {
-  color: #ff6b6b;
-  background: rgba(255, 107, 107, 0.1);
+  color: var(--status-error);
+  background: rgba(224, 85, 106, 0.1);
 }
 
-/* Main Content */
+/* =====================================================================
+   Main Content Area
+   ===================================================================== */
+
 .main-content {
   flex: 1;
   display: flex;
   flex-direction: column;
   position: relative;
-  background-color: var(--bg-dark);
-  min-width: 0; /* Prevent flex overflow */
+  background-color: var(--bg-deep);
+  min-width: 0;
 }
 
 .sidebar-toggle-btn {
@@ -909,126 +937,27 @@ body {
   right: 1rem;
   background: transparent;
   border: none;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   cursor: pointer;
   z-index: 10;
   padding: 8px;
-  border-radius: 50%;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: all 0.2s ease;
 }
 
 .sidebar-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-}
-
-/* File Sidebar */
-.file-sidebar {
-  width: 300px;
-  background-color: var(--surface-dark);
-  border-left: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-
-.sidebar-header {
-  padding: 1rem;
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.sidebar-header h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.close-btn {
-  background: none;
-  border: none;
+  background: var(--surface-hover);
   color: var(--text-secondary);
-  font-size: 1.5rem;
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
 }
 
-.close-btn:hover {
-  color: var(--text-primary);
-}
+/* =====================================================================
+   Welcome Screen — The Hero as a Thesis
+   A research question, not a generic greeting
+   ===================================================================== */
 
-.file-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem;
-}
-
-.empty-files {
-  color: var(--text-secondary);
-  text-align: center;
-  font-size: 0.9rem;
-  margin-top: 2rem;
-}
-
-.file-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.file-link {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border-radius: 8px;
-  color: var(--text-primary);
-  text-decoration: none;
-  transition: background 0.2s;
-  border: 1px solid transparent;
-}
-
-.file-link:hover {
-  background: #2D2E30;
-  border-color: #444;
-}
-
-.folder-btn {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.folder-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
-}
-
-.file-name-text {
-  font-size: 0.9rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Welcome Screen */
 .welcome-screen {
   flex: 1;
   display: flex;
@@ -1038,7 +967,6 @@ body {
   padding: 2rem;
 }
 
-/* Centered Layout Mode (Initial State) */
 .main-content.centered-layout {
   justify-content: center;
   align-items: center;
@@ -1047,7 +975,7 @@ body {
 
 .main-content.centered-layout .welcome-screen {
   flex: 0 0 auto;
-  padding-bottom: 2rem;
+  padding-bottom: 1rem;
 }
 
 .main-content.centered-layout .input-footer {
@@ -1060,30 +988,52 @@ body {
 
 .welcome-text {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .welcome-text h1 {
-  font-size: 3.5rem;
-  background: linear-gradient(90deg, #4E75F6, #E3557A);
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 3.2rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, var(--accent-amber) 0%, var(--accent-teal) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  background-clip: text;
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .welcome-text h2 {
-  font-size: 3.5rem;
-  color: #444746;
-  margin: 0;
-  line-height: 1.2;
+  font-family: 'Inter', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin: 0.75rem 0 0 0;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
 }
 
-/* Chat Area */
+/* Subtle amber underglow on welcome — the signature moment */
+.welcome-text::after {
+  content: '';
+  display: block;
+  width: 48px;
+  height: 2px;
+  background: var(--accent-amber-dim);
+  margin: 1.25rem auto 0;
+  border-radius: 1px;
+  opacity: 0.7;
+}
+
+/* =====================================================================
+   Chat Area
+   ===================================================================== */
+
 .chat-scroll-area {
   flex: 1;
   overflow-y: auto;
-  padding: 1rem;
+  padding: 1.5rem 1rem;
 }
 
 .chat-container {
@@ -1109,9 +1059,12 @@ body {
 .msg-content {
   background-color: var(--user-msg-bg);
   padding: 12px 18px;
-  border-radius: 18px;
-  border-bottom-right-radius: 4px;
+  border-radius: 16px;
+  border-bottom-right-radius: 6px;
   line-height: 1.6;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
 }
 
 /* AI Message */
@@ -1119,46 +1072,109 @@ body {
   align-self: flex-start;
   width: 100%;
   display: flex;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .ai-avatar {
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  margin-top: 4px;
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+  position: relative;
+}
+
+/* AI Avatar SVG — amber-teal gradient star */
+.ai-avatar svg {
+  width: 30px;
+  height: 30px;
 }
 
 .ai-content-wrapper {
   flex: 1;
-  min-width: 0; /* Text wrap fix */
+  min-width: 0;
 }
 
+/* Markdown */
 .markdown-body {
-  line-height: 1.6;
-  font-size: 1rem;
+  line-height: 1.65;
+  font-size: 0.95rem;
+  color: var(--text-primary);
 }
 
 .markdown-body pre {
-  background: #2D2E30;
-  padding: 1rem;
+  background: var(--surface-base);
+  padding: 1rem 1.2rem;
   border-radius: 8px;
   overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
 }
 
-.typing-indicator {
+.markdown-body code {
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  font-size: 0.85em;
+}
+
+.markdown-body p {
+  margin: 0.5em 0;
+}
+
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  letter-spacing: -0.01em;
+  margin: 1.2em 0 0.4em;
+}
+
+.markdown-body h1 { font-size: 1.4rem; font-weight: 600; }
+.markdown-body h2 { font-size: 1.15rem; font-weight: 600; }
+.markdown-body h3 { font-size: 1rem; font-weight: 500; }
+
+.markdown-body a {
+  color: var(--accent-teal);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+
+.markdown-body a:hover {
+  border-bottom-color: var(--accent-teal-dim);
+}
+
+.markdown-body blockquote {
+  border-left: 3px solid var(--accent-amber-dim);
+  margin: 0.75em 0;
+  padding: 0.4em 1em;
   color: var(--text-secondary);
+  background: rgba(212, 163, 91, 0.04);
+  border-radius: 0 4px 4px 0;
+}
+
+.markdown-body ul, .markdown-body ol {
+  padding-left: 1.5em;
+}
+
+.markdown-body li {
+  margin: 0.25em 0;
+}
+
+/* Thinking indicator */
+.typing-indicator {
+  color: var(--text-muted);
   font-style: italic;
-  animation: pulse 1.5s infinite;
+  animation: pulse-text 1.8s ease-in-out infinite;
 }
 
-@keyframes pulse {
-  0% { opacity: 0.5; }
+@keyframes pulse-text {
+  0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
-  100% { opacity: 0.5; }
 }
 
-/* Process / Logs */
+/* =====================================================================
+   Process Section — Search Trail (collapsible)
+   ===================================================================== */
+
 .process-section {
   margin-bottom: 1rem;
 }
@@ -1166,89 +1182,133 @@ body {
 .process-section summary {
   cursor: pointer;
   color: var(--text-secondary);
-  font-size: 0.85rem;
-  list-style: none; /* Hide default arrow */
+  font-size: 0.8rem;
+  list-style: none;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem;
-  border-radius: 4px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+  user-select: none;
 }
 
 .process-section summary:hover {
-  background: #2D2E30;
+  background: var(--surface-raised);
+  color: var(--text-primary);
 }
 
+/* Radar Pulse Spinner — the signature interaction */
 .spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--text-secondary);
-  border-top-color: transparent;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--accent-amber);
   border-radius: 50%;
-  animation: spin 1s linear infinite;
+  position: relative;
+  animation: radar-pulse 1.4s ease-out infinite;
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
+.spinner::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--accent-amber-dim);
+  border-radius: 50%;
+  opacity: 0;
+  animation: radar-ring 1.4s ease-out infinite;
+}
+
+@keyframes radar-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(212, 163, 91, 0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(212, 163, 91, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(212, 163, 91, 0); }
+}
+
+@keyframes radar-ring {
+  0% { opacity: 0; transform: scale(0.8); }
+  50% { opacity: 0.6; }
+  100% { opacity: 0; transform: scale(2.2); }
+}
 
 .process-steps {
-  background: #1E1F20;
+  background: var(--surface-base);
   border-radius: 8px;
   padding: 0.5rem;
   margin-top: 0.5rem;
-  border: 1px solid #333;
+  border: 1px solid var(--border-subtle);
 }
 
 .step-item {
-  padding: 0.5rem;
-  border-left: 2px solid #333;
-  margin-left: 0.5rem;
-  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-left: 2px solid var(--border-active);
+  margin: 0 0 0.35rem 0.5rem;
+  transition: border-color 0.2s;
+}
+
+.step-item:last-child { margin-bottom: 0; }
+
+.step-item:hover {
+  border-left-color: var(--accent-amber-dim);
 }
 
 .step-header {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 500;
-  color: #E3E3E3;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.step-icon {
+  font-size: 0.75rem;
 }
 
 .step-details pre {
   margin: 0.5rem 0 0 0;
-  font-size: 0.75rem;
-  color: #999;
-  background: #111;
-  padding: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  background: var(--bg-deep);
+  padding: 0.5rem 0.65rem;
   border-radius: 4px;
   overflow-x: auto;
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  border: 1px solid var(--border-subtle);
 }
 
-/* Files Grid */
+/* =====================================================================
+   Files Grid
+   ===================================================================== */
+
 .files-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.65rem;
   margin-top: 1rem;
 }
 
 .file-card {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  background: #2D2E30;
-  padding: 0.75rem 1rem;
+  gap: 0.65rem;
+  background: var(--surface-raised);
+  padding: 0.65rem 1rem;
   border-radius: 8px;
   text-decoration: none;
   color: var(--text-primary);
-  border: 1px solid #444;
-  transition: all 0.2s;
+  border: 1px solid var(--border-subtle);
+  transition: all 0.2s ease;
   min-width: 150px;
 }
 
 .file-card:hover {
-  background: #333537;
-  border-color: #666;
+  background: var(--surface-hover);
+  border-color: var(--border-active);
+  transform: translateY(-1px);
+}
+
+.file-icon {
+  font-size: 1.1rem;
 }
 
 .file-info {
@@ -1258,47 +1318,57 @@ body {
 
 .file-name {
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .file-type {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.7rem;
+  color: var(--text-muted);
 }
 
-/* System Message */
+/* =====================================================================
+   System Message
+   ===================================================================== */
+
 .message-system {
   text-align: center;
-  font-size: 0.8rem;
-  color: #666;
+  font-size: 0.78rem;
+  color: var(--text-muted);
   margin: 1rem 0;
+  padding: 0.4rem 1rem;
 }
 
-.spacer-bottom { height: 100px; }
+.spacer-bottom { height: 80px; }
 
-/* Input Footer */
+/* =====================================================================
+   Input Footer
+   ===================================================================== */
+
 .input-footer {
-  background: var(--bg-dark); /* Ensure it covers scrolling content */
-  padding: 1rem 2rem 2rem 2rem;
+  background: linear-gradient(to top, var(--bg-deep) 60%, transparent);
+  padding: 0.75rem 2rem 1.5rem 2rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
 .input-container {
   width: 100%;
   max-width: 800px;
-  background: #1E1F20;
-  border-radius: 32px;
+  background: var(--surface-base);
+  border-radius: 28px;
   display: flex;
   align-items: center;
-  padding: 0.5rem 1rem;
-  transition: background 0.2s;
+  padding: 0.4rem 0.75rem;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid var(--border-subtle);
 }
 
-.input-container.focused {
-  background: #2D2E30;
+.input-container:focus-within {
+  background: var(--surface-raised);
+  border-color: var(--border-active);
+  box-shadow: 0 0 0 3px rgba(212, 163, 91, 0.06);
 }
 
 textarea {
@@ -1306,71 +1376,85 @@ textarea {
   background: transparent;
   border: none;
   color: var(--text-primary);
-  font-size: 1rem;
-  padding: 10px;
+  font-size: 0.95rem;
+  padding: 8px 4px;
   resize: none;
   height: 24px;
   max-height: 200px;
-  font-family: inherit;
+  font-family: 'Inter', sans-serif;
   outline: none;
+}
+
+textarea::placeholder {
+  color: var(--text-muted);
 }
 
 .send-btn {
   background: none;
   border: none;
-  color: var(--text-primary); /* White when active */
+  color: var(--accent-amber);
   cursor: pointer;
   padding: 8px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.2s ease;
 }
 
 .send-btn:disabled {
-  color: #444746;
+  color: var(--text-muted);
   cursor: default;
 }
 
 .send-btn:not(:disabled):hover {
-  background: #3c4043;
+  background: rgba(212, 163, 91, 0.1);
+}
+
+.send-btn:not(:disabled):active {
+  transform: scale(0.92);
 }
 
 .upload-btn {
   background: none;
   border: none;
-  color: var(--text-primary);
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 8px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-right: 4px;
+  margin-right: 2px;
+  transition: all 0.2s ease;
 }
 
 .upload-btn:hover {
-  background: #3c4043;
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
 .upload-btn:disabled {
-  color: #444746;
+  color: var(--text-muted);
   cursor: default;
 }
 
 .footer-text {
-  font-size: 0.75rem;
-  color: #444746;
+  font-size: 0.7rem;
+  color: var(--text-muted);
   text-align: center;
 }
 
-/* File Preview Styles */
+/* =====================================================================
+   File Preview Chips
+   ===================================================================== */
+
 .file-preview-container {
   width: 100%;
   max-width: 800px;
   display: flex;
   justify-content: flex-start;
-  padding-left: 1rem;
+  padding-left: 0.5rem;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
@@ -1379,26 +1463,24 @@ textarea {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #2D2E30;
-  padding: 0.5rem 0.75rem;
+  background: var(--surface-raised);
+  padding: 0.4rem 0.7rem;
   border-radius: 8px;
-  border: 1px solid #444;
-  font-size: 0.9rem;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
   color: var(--text-primary);
-  animation: slideUp 0.2s ease-out;
+  animation: slideUp 0.25s ease-out;
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.file-preview-icon {
-  font-size: 1rem;
-}
+.file-preview-icon { font-size: 0.9rem; }
 
 .file-preview-name {
-  max-width: 200px;
+  max-width: 180px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1407,35 +1489,150 @@ textarea {
 .file-remove-btn {
   background: none;
   border: none;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 1.1rem;
-  padding: 0 4px;
+  padding: 0 3px;
   line-height: 1;
   border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.15s;
 }
 
 .file-remove-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ff6b6b;
+  background: rgba(224, 85, 106, 0.15);
+  color: var(--status-error);
 }
 
-/* Scrollbar Styles */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* =====================================================================
+   Right Sidebar — Research Outputs
+   ===================================================================== */
+
+.file-sidebar {
+  width: 300px;
+  background-color: var(--surface-base);
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
 }
-::-webkit-scrollbar-track {
+
+.sidebar-header {
+  padding: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-header h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.4rem;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  transition: color 0.15s;
+}
+
+.close-btn:hover {
+  color: var(--text-primary);
+}
+
+.file-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem;
+}
+
+.empty-files {
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 0.8rem;
+  margin-top: 2rem;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.file-link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.file-link:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-subtle);
+}
+
+.folder-btn {
   background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
 }
-::-webkit-scrollbar-thumb {
-  background: #444;
+
+.folder-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-active);
+}
+
+.file-name-text {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =====================================================================
+   Focus & Accessibility
+   ===================================================================== */
+
+*:focus-visible {
+  outline: 2px solid var(--accent-amber-dim);
+  outline-offset: 2px;
   border-radius: 4px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #555;
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 </style>

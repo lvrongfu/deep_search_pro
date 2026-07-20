@@ -9,6 +9,7 @@ base_url = os.getenv("close_api_base_url")
 
 model = init_chat_model(
     model="deepseek-chat",
+    temperature=0.9,
     # model="gpt-5.3-chat-latest",
     # model="gpt-5.5-pro-2026-04-23",
     # api_key=key,
